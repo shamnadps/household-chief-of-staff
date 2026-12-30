@@ -17,6 +17,14 @@ GuardrailResult = Literal["within_limit", "needs_override"]
 
 def check_budget(category: Category, amount: float) -> GuardrailResult:
     budget = repo.get_budget(category)
-    if budget.spent_this_period + amount <= budget.monthly_limit:
+    # Money waiting for a decision counts too, or several proposals could each
+    # fit on their own and together break the limit.
+    pending = sum(
+        tx.amount
+        for tx in repo.get_transactions()
+        if tx.category == category and tx.status in ("proposed", "approved")
+    )
+    # rounded so float noise does not push an exact fit over the limit
+    if round(budget.spent_this_period + pending + amount, 2) <= budget.monthly_limit:
         return "within_limit"
     return "needs_override"

@@ -35,3 +35,18 @@ def test_spend_so_far_is_counted(store):
     store.increment_budget_spent("groceries", 120)
     # 120 spent + 50 proposed = 170 > 150
     assert guardrail.check_budget("groceries", 50) == "needs_override"
+
+
+def test_pending_proposals_count_against_the_limit(store):
+    store.budgets["gifts"] = make_budget("gifts", 100, spent=0)
+    store.create_transaction("gifts", "a", "first", 60, "why")
+    assert guardrail.check_budget("gifts", 60) == "needs_override"
+    assert guardrail.check_budget("gifts", 40) == "within_limit"
+
+
+def test_rejected_and_other_category_proposals_are_ignored(store):
+    store.budgets["gifts"] = make_budget("gifts", 100, spent=0)
+    rejected = store.create_transaction("gifts", "a", "no", 90, "why")
+    store.update_transaction_status(rejected.id, "rejected")
+    store.create_transaction("travel", "b", "trip", 90, "why")
+    assert guardrail.check_budget("gifts", 100) == "within_limit"
